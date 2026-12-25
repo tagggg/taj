@@ -1,0 +1,25 @@
+name: Windows exe
+on:
+  push:
+    paths: ["grabdeck/**", "extension/**", "packaging/**", "tests/**", "requirements.txt", ".github/workflows/windows-exe.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: python -m unittest discover tests
+      - run: python packaging/build.py
+      - run: python packaging/smoke.py dist/GrabDeck.exe --youtube
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GrabDeck-windows
+          path: dist/GrabDeck.exe
+          if-no-files-found: error

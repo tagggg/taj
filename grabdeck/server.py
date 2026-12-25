@@ -3,10 +3,11 @@ import json
 import os
 import subprocess
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import engine, net
+from . import net
 
 PORT = 17654
 EXTENSION_ORIGIN = "chrome-extension://ncdbojfpjgakpejgpfbdfihfpbdkibml"  # fixed by "key" in manifest.json
@@ -29,6 +30,7 @@ def reveal(path, select):
 
 class Handler(BaseHTTPRequestHandler):
     manager = None
+    extension_folder = None
 
     def log_message(self, *args):
         pass
@@ -60,7 +62,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self._send(200, (WEB / "index.html").read_bytes(), "text/html; charset=utf-8")
         if self.path == "/api/state":
-            return self._send(200, self.manager.snapshot())
+            return self._send(200, {**self.manager.snapshot(), "extension": str(self.extension_folder or "")})
         if self.path == "/api/ping":
             return self._send(200, {"app": "GrabDeck"})
         return self._send(404, {"error": "Not found."})
@@ -74,10 +76,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(413, {"error": "Request too large."})
             body = json.loads(self.rfile.read(length) or b"{}")
             self._send(200, self._command(self.path, body))
+            if self.path == "/api/quit":
+                threading.Thread(target=self.server.shutdown).start()
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             self._send(400, {"error": str(error)})
         except OSError as error:
-            self._send(502, {"error": engine.Manager._explain(error)})
+            self._send(502, {"error": self.manager._explain(error)})
 
     def _command(self, path, body):
         manager = self.manager
@@ -97,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             if not target or not os.path.exists(target):
                 raise ValueError("That file was moved or deleted.")
             reveal(target, bool(body.get("folder")))
-        else:
+        elif path != "/api/quit":
             raise ValueError("Unknown command.")
         return {"ok": True}
 

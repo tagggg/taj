@@ -12,7 +12,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from grabdeck import engine, net, organizer, server
+from grabdeck import engine, net, organizer, server, updates
 
 DATA = os.urandom(6 * 1024 * 1024 + 123)
 
@@ -230,6 +230,15 @@ class Organizing(unittest.TestCase):
                 net.clean_url(bad)
 
 
+class Updates(unittest.TestCase):
+    def test_newer_library_is_downloaded_and_checked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            version = updates.fetch(folder, "2020.1.1")
+            self.assertTrue(Path(folder, version, "yt_dlp", "__init__.py").exists())
+            self.assertTrue(Path(folder, version, "yt_dlp_ejs").exists())
+            self.assertIsNone(updates.fetch(folder, version))
+
+
 class Api(Case):
     def setUp(self):
         super().setUp()
@@ -251,6 +260,12 @@ class Api(Case):
         links = self.call("/api/grab", {"url": self.base + "/page"}, Origin=self.address)["links"]
         self.assertEqual([l["name"] for l in links], ["a b.pdf", "get", "p.png"])
         self.assertEqual(links[0]["text"], "Report")
+
+    def test_quit_stops_the_server(self):
+        self.call("/api/quit", {}, Origin=self.address)
+        time.sleep(1)
+        self.web.socket.settimeout(0.1)
+        self.assertTrue(self.web._BaseServer__is_shut_down.is_set())
 
     def test_other_websites_are_refused(self):
         attempts = [({"url": "http://x/a.zip"}, {"Origin": "https://evil.example"}), ({"url": "http://x/a.zip"}, {}),

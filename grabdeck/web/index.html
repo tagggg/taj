@@ -50,7 +50,7 @@ dialog h2{font-size:17px;margin:0 0 14px}dialog label{display:block;margin:0 0 1
   <div class="row" id="bar">
     <input class="grow" type="search" id="search" placeholder="Search downloads" aria-label="Search downloads">
     <span id="total"></span>
-    <button id="pauseAll">Pause all</button><button id="resumeAll">Resume all</button><button id="settingsOpen">Settings</button>
+    <button id="pauseAll">Pause all</button><button id="resumeAll">Resume all</button><button id="handleOpen">Grab handle</button><button id="settingsOpen">Settings</button><button id="quit">Quit</button>
   </div>
   <div id="list"></div>
 </main>
@@ -60,6 +60,11 @@ dialog h2{font-size:17px;margin:0 0 14px}dialog label{display:block;margin:0 0 1
   <div class="row"><input class="grow" type="search" id="linkSearch" placeholder="Filter, e.g. pdf" aria-label="Filter files"><button id="linkAll">Select all shown</button></div>
   <div id="links"></div>
   <div class="row"><button class="go" id="linkGet">Download selected</button><button data-close>Close</button></div>
+</dialog>
+
+<dialog id="handleDialog"><h2>Add the grab handle to Chrome or Edge</h2>
+  <ol><li>Open a new tab and go to <b>chrome://extensions</b></li><li>Switch on <b>Developer mode</b></li><li>Click <b>Load unpacked</b></li><li>Paste this folder and confirm:</li></ol>
+  <div class="row"><input class="grow" id="handlePath" readonly aria-label="Extension folder"><button class="go" id="handleCopy">Copy</button><button data-close>Close</button></div>
 </dialog>
 
 <dialog id="settings"><form method="dialog" id="settingsForm"><h2>Settings</h2>
@@ -219,6 +224,16 @@ $("linkGet").onclick = attempt(async () => {
   say(`${chosen.length} added.`);
 });
 
+$("handleOpen").onclick = () => { $("handlePath").value = state.extension; $("handleDialog").showModal(); };
+$("handleCopy").onclick = attempt(async () => { await navigator.clipboard.writeText(state.extension); $("handleCopy").textContent = "Copied"; });
+let stopped = false;
+$("quit").onclick = async () => {
+  if (state.items.some((i) => i.status === "active") && !confirm("Downloads are running. Quit anyway? They continue next time you start GrabDeck.")) return;
+  try { await api("/api/quit", {}); } catch (error) { return say(error.message); }
+  stopped = true;
+  document.body.replaceChildren(el("main", {}, el("h1", { textContent: "GrabDeck has quit" }), el("p", { textContent: "You can close this tab." })));
+};
+
 const form = $("settingsForm").elements;
 const SIMPLE = ["folder", "connections", "max_active", "speed_limit_kb", "schedule_start", "schedule_stop"];
 $("settingsOpen").onclick = () => {
@@ -244,7 +259,8 @@ $("settingsForm").onsubmit = async (event) => {
 };
 
 (async function loop() {
-  try { await refresh(); } catch (error) { say(error.message); }
+  if (stopped) return;
+  try { await refresh(); } catch (error) { if (!stopped) say(error.message); }
   setTimeout(loop, 1000);
 })();
 </script>

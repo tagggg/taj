@@ -7,9 +7,15 @@ A download manager with a grab handle on every web page.
 
 ### Start it (Windows)
 
-1. Install [Python](https://www.python.org/downloads/) 3.10 or newer.
-2. Double-click `start.bat`. The first start takes a few minutes. On macOS or Linux, run `./start.sh`.
-3. In Chrome or Edge, open `chrome://extensions`, switch on **Developer mode**, click **Load unpacked** and choose the `extension` folder.
+1. Double-click `GrabDeck.exe`. Nothing else is needed. It opens in your browser after a few seconds.
+2. Click **Grab handle** in GrabDeck and follow the four steps to add it to Chrome or Edge.
+
+Windows may warn about an unknown publisher because the file is not signed: choose **More info**, then **Run anyway**.
+Click **Quit** in GrabDeck to stop it.
+
+To get the exe, open the latest *Windows exe* run under this repository's **Actions** tab and download `GrabDeck-windows`.
+
+To run from source instead, install [Python](https://www.python.org/downloads/) 3.10 or newer and use `start.bat`, or `./start.sh` on macOS and Linux.
 
 ### Use it
 
@@ -25,7 +31,7 @@ Files are sorted into folders under `Downloads/GrabDeck`. Change the folders and
 - Copy-protected (DRM) video, such as Netflix, cannot be downloaded.
 - Video pages that need a login are not supported yet. Ordinary files behind a login work through the extension.
 - If a site forbids downloading, or the content is not yours, permission is your responsibility.
-- Video sites change often. `start.bat` updates the video library ([yt-dlp](https://github.com/yt-dlp/yt-dlp)) at every start.
+- Video sites change often. GrabDeck fetches updates to its video library ([yt-dlp](https://github.com/yt-dlp/yt-dlp)) at start and uses them from the next start.
 
 ### Tests
 

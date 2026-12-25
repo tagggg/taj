@@ -1,5 +1,7 @@
 """Videos from platforms, through the open-source yt-dlp library."""
 import shutil
+import sys
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .organizer import extension, url_filename
@@ -10,6 +12,17 @@ except ImportError:
     yt_dlp = None
 
 QUALITIES = ("best", "1080", "720", "480", "audio")
+
+
+def version():
+    return yt_dlp.version.__version__ if yt_dlp else ""
+
+
+def js_runtimes():
+    """YouTube needs a JavaScript runtime. The packaged app carries its own Deno."""
+    bundled = Path(getattr(sys, "_MEIPASS", ""), "deno.exe" if sys.platform == "win32" else "deno")
+    deno = {"path": str(bundled)} if hasattr(sys, "_MEIPASS") and bundled.exists() else {}
+    return {"deno": deno, **{name: {} for name in ("node", "bun") if shutil.which(name)}}
 
 
 def ffmpeg_path():
@@ -63,8 +76,7 @@ def download(url, folder, quality, referer, rate_limit, on_progress, on_stage):
         "progress_hooks": [on_progress],
         "postprocessor_hooks": [lambda d: on_stage(d.get("postprocessor", ""))],
     }
-    # YouTube needs a JavaScript runtime. yt-dlp finds the pip-installed Deno itself.
-    options["js_runtimes"] = {"deno": {}, **{n: {} for n in ("node", "bun") if shutil.which(n)}}
+    options["js_runtimes"] = js_runtimes()
     if ffmpeg:
         options["ffmpeg_location"] = ffmpeg
         options["merge_output_format"] = "mp4/mkv"

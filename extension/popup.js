@@ -23,6 +23,6 @@ const $ = (id) => document.getElementById(id);
     await (await fetch(`${APP}/api/ping`)).json();
     $("status").textContent = "The app is running.";
   } catch {
-    $("status").textContent = "The app is not running. Start it with start.bat.";
+    $("status").textContent = "The app is not running. Open GrabDeck on your computer.";
   }
 })();

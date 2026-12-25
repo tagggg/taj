@@ -227,7 +227,7 @@ class Manager:
             settings = json.loads(json.dumps(self.settings))
         items.sort(key=lambda i: -i["added"])
         return {"items": items, "settings": settings,
-                "video_support": video.yt_dlp is not None, "ffmpeg": video.ffmpeg_path() is not None}
+                "video_version": video.version(), "ffmpeg": video.ffmpeg_path() is not None}
 
     # ---- scheduling ----
     def _tick(self):
