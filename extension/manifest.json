@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "GrabDeck",
+  "version": "1.0.0",
+  "description": "Adds a grab handle to every page that sends its files and videos to the GrabDeck app.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs+/9NLyOb6wHNWgK/6kl9b/sRHnqHk36/qUooedNtR3+2I3d03eoTYeZBAQ6ceJ+Bf3ciYFhG2/kj/+tQk/TCooQos0rNh4ubEsaw9L+g6Bg1NJI4cK2PR/n9hfwX3H3gu59xokWvvILi0rALCsuBapzMcfhaUNtTGE+9s+g73oTv9Siuz6Fan1a8/ktBjBVs4y7H8EdsMnZkfO7kMcyWdUHTxhM1T3RfVz6f4UUBqn/esJs8XsC5jWWadkBWEvNGnBVgPiIKP7G2QP0jgCSU5z6KFHM4lLcbo7+Xep3tVVfoSK9xSt+HCoP17J+a2We6xXjBLfMqwSF94fAjIOSZwIDAQAB",
+  "permissions": ["downloads", "contextMenus", "cookies", "storage", "webRequest"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "GrabDeck" },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ]
+}

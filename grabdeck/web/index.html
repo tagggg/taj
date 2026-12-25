@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GrabDeck</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M16 7v12m-5-5 5 5 5-5M8 25h16' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f5;--panel:#fff;--fg:#16211f;--dim:#5d6b68;--line:#d9e0de;--go:#0f766e;--on:#fff;--bad:#b42318;--track:#e2e9e7}
+@media(prefers-color-scheme:dark){:root{--bg:#101716;--panel:#17201e;--fg:#e8efed;--dim:#9aaba7;--line:#2d3a37;--go:#2dd4bf;--on:#062a26;--bad:#ff9a8f;--track:#2a3734}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button.go{background:var(--go);border-color:var(--go);color:var(--on);font-weight:600}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+nav{padding:18px 12px;border-right:1px solid var(--line)}h1{font-size:18px;margin:0 8px 16px}
+#filters button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:7px 8px}
+#filters button[aria-pressed=true]{background:var(--track);font-weight:600}#filters span{color:var(--dim);font-variant-numeric:tabular-nums}
+#filters hr{border:0;border-top:1px solid var(--line);margin:8px}
+main{padding:18px 24px;min-width:0}
+form.row,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1;min-width:160px}
+#bar{margin:18px 0 8px}#total{color:var(--dim)}
+#list{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 14px;border-bottom:1px solid var(--line)}.item:last-child{border:0}
+.name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.info.bad{color:var(--bad)}
+.buttons{grid-column:2;grid-row:1/4;align-self:center;display:flex;gap:6px}.buttons button{padding:5px 9px;font-size:13px}
+progress{appearance:none;width:100%;height:5px;border:0;border-radius:3px;overflow:hidden;background:var(--track)}
+progress::-webkit-progress-bar{background:var(--track)}progress::-webkit-progress-value{background:var(--go)}progress::-moz-progress-bar{background:var(--go)}
+#empty{padding:44px 20px;text-align:center;color:var(--dim)}
+#message{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:90vw}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;width:min(620px,94vw);max-height:90vh;padding:20px}dialog::backdrop{background:#0008}
+dialog h2{font-size:17px;margin:0 0 14px}dialog label{display:block;margin:0 0 12px}dialog label>input,dialog label>textarea{display:block;width:100%;margin-top:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}small{color:var(--dim)}
+#links{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:12px 0}#links label{display:flex;gap:8px;margin:0;padding:7px 10px;border-bottom:1px solid var(--line)}
+#links label input{display:inline;width:auto;margin:0}#links span{overflow-wrap:anywhere}
+@media(max-width:760px){body{display:block}nav{border:0;border-bottom:1px solid var(--line);padding:12px}h1{margin-bottom:8px}#filters{display:flex;overflow:auto}#filters button{width:auto;gap:6px;white-space:nowrap}#filters hr{display:none}main{padding:14px 16px}.item{grid-template-columns:minmax(0,1fr)}.buttons{grid-column:1;grid-row:auto;flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<nav><h1>GrabDeck</h1><div id="filters"></div></nav>
+<main>
+  <form class="row" id="add">
+    <input class="grow" id="url" placeholder="Paste a file or video link" aria-label="Link" required>
+    <select id="quality" aria-label="Video quality"><option value="best">Best quality</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option><option value="audio">Sound only</option></select>
+    <button class="go">Download</button>
+    <button type="button" id="later">Tonight</button>
+    <button type="button" id="grab">Grab a page</button>
+  </form>
+  <div class="row" id="bar">
+    <input class="grow" type="search" id="search" placeholder="Search downloads" aria-label="Search downloads">
+    <span id="total"></span>
+    <button id="pauseAll">Pause all</button><button id="resumeAll">Resume all</button><button id="settingsOpen">Settings</button>
+  </div>
+  <div id="list"></div>
+</main>
+<div id="message" role="status" hidden></div>
+
+<dialog id="grabDialog"><h2>Files found on the page</h2>
+  <div class="row"><input class="grow" type="search" id="linkSearch" placeholder="Filter, e.g. pdf" aria-label="Filter files"><button id="linkAll">Select all shown</button></div>
+  <div id="links"></div>
+  <div class="row"><button class="go" id="linkGet">Download selected</button><button data-close>Close</button></div>
+</dialog>
+
+<dialog id="settings"><form method="dialog" id="settingsForm"><h2>Settings</h2>
+  <label>Download folder<input name="folder" required></label>
+  <div class="pair">
+    <label>Connections per file<input name="connections" type="number" min="1" max="32" required></label>
+    <label>Downloads at the same time<input name="max_active" type="number" min="1" max="20" required></label>
+    <label>Speed limit in KB/s (0 = none)<input name="speed_limit_kb" type="number" min="0" required></label><span></span>
+    <label>“Tonight” starts at<input name="schedule_start" type="time" required></label>
+    <label>“Tonight” stops at<input name="schedule_stop" type="time" required></label>
+  </div>
+  <label>Folders by file type <small>one per line, Folder: extensions</small><textarea name="categories" rows="7"></textarea></label>
+  <label>My own rules, checked first <small>one per line, text in the name or site = folder</small><textarea name="rules" rows="3" placeholder="invoice = Work/Invoices"></textarea></label>
+  <div class="row"><button class="go" value="save">Save</button><button type="button" data-close>Cancel</button></div>
+</form></dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
+let state = { items: [], settings: { categories: {} } }, filter = "All", timer;
+
+async function api(path, body) {
+  let response;
+  try { response = await fetch(path, body && { method: "POST", body: JSON.stringify(body) }); }
+  catch { throw new Error("GrabDeck has stopped. Start it again."); }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+function say(text) { $("message").textContent = text; $("message").hidden = false; clearTimeout(timer); timer = setTimeout(() => $("message").hidden = true, 6000); }
+const attempt = (work) => async (event) => { try { await work(event); await refresh(); } catch (error) { say(error.message); } };
+
+function size(bytes) {
+  let unit = 0;
+  while (bytes >= 1024 && unit < 4) { bytes /= 1024; unit++; }
+  return `${bytes.toFixed(unit && bytes < 100 ? 1 : 0)} ${["B", "KB", "MB", "GB", "TB"][unit]}`;
+}
+function duration(s) { return s < 60 ? `${Math.ceil(s)} s` : s < 3600 ? `${Math.ceil(s / 60)} min` : `${(s / 3600).toFixed(1)} h`; }
+const FILTERS = { All: () => true, Unfinished: (i) => i.status !== "done", Finished: (i) => i.status === "done" };
+const matches = (name) => FILTERS[name] || ((i) => i.category === name);
+
+function describe(i) {
+  const amount = i.size ? `${size(i.done)} of ${size(i.size)} (${Math.floor(i.done / i.size * 100)}%)` : size(i.done);
+  if (i.status === "done") return `${size(i.size)} · ${i.category} · ${new Date(i.finished * 1000).toLocaleString()}`;
+  if (i.status === "failed") return i.error;
+  if (i.status === "paused") return `Paused · ${amount}${i.resumable ? "" : " · this site restarts from the beginning"}`;
+  if (i.status === "queued") return i.later ? `Waits until ${state.settings.schedule_start}` : "Waiting in the queue";
+  if (i.stage) return i.stage;
+  const left = i.size && i.speed > 1 ? ` · ${duration((i.size - i.done) / i.speed)} left` : "";
+  return i.done ? `${amount} · ${size(i.speed)}/s${left}` : "Connecting";
+}
+const act = (id, action) => attempt(() => api("/api/action", { id, action }));
+const show = (id, folder) => attempt(() => api("/api/open", { id, folder }));
+const BUTTONS = {
+  open: ["Open", (id) => show(id, false)], folder: ["Show in folder", (id) => show(id, true)],
+  pause: ["Pause", (id) => act(id, "pause")], resume: ["Resume", (id) => act(id, "resume")],
+  now: ["Start now", (id) => act(id, "resume")], retry: ["Try again", (id) => act(id, "resume")],
+  remove: ["Remove", (id) => act(id, "remove")],
+};
+function buttonsFor(i) {
+  if (i.status === "done") return ["open", "folder", "remove"];
+  if (i.status === "failed") return ["retry", "remove"];
+  if (i.status === "paused") return ["resume", "remove"];
+  return [...(i.status === "queued" && i.later ? ["now"] : []), "pause", "remove"];
+}
+
+// Rows are updated in place so a click or keyboard focus survives the refresh.
+const rows = new Map();
+function row(i) {
+  let r = rows.get(i.id);
+  if (!r) {
+    r = { name: el("div", { className: "name" }), bar: el("progress", { max: 1 }), info: el("div"), buttons: el("div", { className: "buttons" }) };
+    r.node = el("div", { className: "item" }, r.name, r.bar, r.info, r.buttons);
+    rows.set(i.id, r);
+  }
+  r.name.textContent = r.name.title = i.name;
+  r.bar.hidden = i.status === "done";
+  r.bar.value = i.size ? i.done / i.size : 0;
+  r.bar.setAttribute("aria-label", `Progress of ${i.name}`);
+  r.info.className = i.status === "failed" ? "info bad" : "info";
+  const text = describe(i);
+  if (r.info.textContent !== text) r.info.textContent = text;
+  const wanted = buttonsFor(i).join();
+  if (r.wanted !== wanted) {
+    r.wanted = wanted;
+    r.buttons.replaceChildren(...buttonsFor(i).map((b) => el("button", { textContent: BUTTONS[b][0], onclick: BUTTONS[b][1](i.id),
+      title: b === "remove" ? (i.status === "done" ? "Takes it off the list. The file stays on your computer." : "Stops it and deletes the unfinished part.") : "" })));
+  }
+  return r.node;
+}
+function draw() {
+  const names = [...Object.keys(FILTERS), null, ...new Set([...Object.keys(state.settings.categories), "Other"])];
+  const counts = names.map((n) => n && state.items.filter(matches(n)).length);
+  const signature = JSON.stringify([names, counts, filter]);
+  if ($("filters").dataset.signature !== signature) {
+    const focused = document.activeElement?.dataset?.name;
+    $("filters").dataset.signature = signature;
+    $("filters").replaceChildren(...names.map((n, k) => {
+      if (!n) return el("hr");
+      const b = el("button", { onclick: () => { filter = n; draw(); } }, n, el("span", { textContent: counts[k] }));
+      b.dataset.name = n; b.setAttribute("aria-pressed", n === filter);
+      return b;
+    }));
+    if (focused) [...$("filters").children].find((b) => b.dataset.name === focused)?.focus();
+  }
+  const query = $("search").value.toLowerCase();
+  const visible = state.items.filter((i) => matches(filter)(i) && `${i.name} ${i.url}`.toLowerCase().includes(query));
+  for (const id of rows.keys()) if (!state.items.some((i) => i.id === id)) rows.delete(id);
+  const nodes = visible.map(row);
+  if (!nodes.length) nodes.push(el("div", { id: "empty", textContent: state.items.length ? "Nothing here matches." : "Paste a link above, or use the grab handle on any web page." }));
+  const now = [...$("list").children];
+  if (nodes.length !== now.length || nodes.some((n, k) => n !== now[k])) $("list").replaceChildren(...nodes);
+  const active = state.items.filter((i) => i.status === "active");
+  $("total").textContent = active.length ? `${active.length} active · ${size(active.reduce((s, i) => s + i.speed, 0))}/s` : "";
+  $("pauseAll").disabled = !state.items.some((i) => ["active", "queued"].includes(i.status));
+  $("resumeAll").disabled = !state.items.some((i) => i.status === "paused");
+}
+async function refresh() { state = await api("/api/state"); draw(); }
+
+const add = (later) => attempt(async () => {
+  if (!$("url").reportValidity()) return;
+  await api("/api/add", { url: $("url").value, quality: $("quality").value, later });
+  $("url").value = "";
+});
+$("add").onsubmit = (event) => { event.preventDefault(); add(false)(); };
+$("later").onclick = add(true);
+$("search").oninput = draw;
+const each = (from, action) => attempt(async () => { for (const i of state.items.filter((i) => from.includes(i.status))) await api("/api/action", { id: i.id, action }); });
+$("pauseAll").onclick = each(["active", "queued"], "pause");
+$("resumeAll").onclick = each(["paused"], "resume");
+for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => b.closest("dialog").close();
+
+let links = [];
+function drawLinks() {
+  const q = $("linkSearch").value.toLowerCase();
+  for (const l of links) l.node.hidden = !`${l.name} ${l.text} ${l.url}`.toLowerCase().includes(q);
+}
+$("grab").onclick = attempt(async () => {
+  if (!$("url").reportValidity()) return;
+  $("grab").disabled = true;
+  try { links = (await api("/api/grab", { url: $("url").value })).links; } finally { $("grab").disabled = false; }
+  if (!links.length) throw new Error("No file links found. If the page builds itself with scripts, use the browser grab handle.");
+  for (const l of links) {
+    l.box = el("input", { type: "checkbox" });
+    l.node = el("label", { title: l.url }, l.box, el("span", { textContent: l.text ? `${l.name} (${l.text})` : l.name }));
+  }
+  $("links").replaceChildren(...links.map((l) => l.node));
+  $("linkSearch").value = "";
+  $("grabDialog").showModal();
+});
+$("linkSearch").oninput = drawLinks;
+$("linkAll").onclick = () => { for (const l of links) if (!l.node.hidden) l.box.checked = true; };
+$("linkGet").onclick = attempt(async () => {
+  const chosen = links.filter((l) => l.box.checked);
+  $("grabDialog").close();
+  for (const l of chosen) await api("/api/add", { url: l.url, referer: $("url").value });
+  say(`${chosen.length} added.`);
+});
+
+const form = $("settingsForm").elements;
+const SIMPLE = ["folder", "connections", "max_active", "speed_limit_kb", "schedule_start", "schedule_stop"];
+$("settingsOpen").onclick = () => {
+  for (const k of SIMPLE) form[k].value = state.settings[k];
+  form.categories.value = Object.entries(state.settings.categories).map(([k, v]) => `${k}: ${v}`).join("\n");
+  form.rules.value = state.settings.rules.map((r) => `${r.match} = ${r.folder}`).join("\n");
+  $("settings").showModal();
+};
+$("settingsForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const split = (text, mark) => text.split("\n").filter((l) => l.trim()).map((l) => {
+    const at = l.indexOf(mark);
+    if (at < 1) throw new Error(`This line needs a “${mark}”: ${l}`);
+    return [l.slice(0, at).trim(), l.slice(at + 1).trim()];
+  });
+  try {
+    await api("/api/settings", { ...Object.fromEntries(SIMPLE.map((k) => [k, form[k].value])),
+      categories: Object.fromEntries(split(form.categories.value, ":")),
+      rules: split(form.rules.value, "=").map(([match, folder]) => ({ match, folder })) });
+    $("settings").close();
+    await refresh();
+  } catch (error) { alert(error.message); }
+};
+
+(async function loop() {
+  try { await refresh(); } catch (error) { say(error.message); }
+  setTimeout(loop, 1000);
+})();
+</script>
+</body>
+</html>
